@@ -1,0 +1,476 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import '../../app_constants.dart';
+import '../../models/chat_model.dart';
+import '../../models/message_model.dart';
+import '../../viewmodels/chat_viewmodel.dart';
+import '../../viewmodels/call_viewmodel.dart';
+import '../../widgets/contact_avatar.dart';
+import 'widgets/message_bubble.dart';
+import 'widgets/chat_input_bar.dart';
+import '../../services/localization_service.dart';
+
+class ChatDetailScreen extends ConsumerStatefulWidget {
+  final String chatId;
+
+  const ChatDetailScreen({super.key, required this.chatId});
+
+  @override
+  ConsumerState<ChatDetailScreen> createState() => _ChatDetailScreenState();
+}
+
+class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
+  final _scrollController = ScrollController();
+  bool _showScrollFab = false;
+  MessageModel? _replyingMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom(animated: false));
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    final offset = _scrollController.offset;
+    setState(() {
+      _showScrollFab = offset > 300;
+    });
+  }
+
+  void _scrollToBottom({bool animated = true}) {
+    if (!_scrollController.hasClients) return;
+    if (animated) {
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    } else {
+      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+    }
+  }
+
+  String _getDateGroupString(DateTime dateTime) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final msgDate = DateTime(dateTime.year, dateTime.month, dateTime.day);
+
+    if (msgDate == today) {
+      return 'Today';
+    } else if (msgDate == yesterday) {
+      return 'Yesterday';
+    } else {
+      return DateFormat('dd MMMM yyyy').format(dateTime);
+    }
+  }
+
+  List<dynamic> _groupMessages(List<MessageModel> messages) {
+    final List<dynamic> grouped = [];
+    String? currentHeader;
+
+    for (var msg in messages) {
+      final header = _getDateGroupString(msg.timestamp);
+      if (header != currentHeader) {
+        currentHeader = header;
+        grouped.add(header); // Add date string header
+      }
+      grouped.add(msg); // Add message object
+    }
+    return grouped;
+  }
+
+  void _handleSend(
+    String text,
+    MessageType type, {
+    String? fileName,
+    String? mediaSize,
+    Duration? mediaDuration,
+    String? contactName,
+    String? contactPhone,
+  }) {
+    final replied = _replyingMessage;
+    ref.read(chatProvider.notifier).sendMessage(
+          chatId: widget.chatId,
+          text: text,
+          type: type,
+          fileName: fileName,
+          mediaSize: mediaSize,
+          mediaDuration: mediaDuration,
+          contactName: contactName,
+          contactPhone: contactPhone,
+          repliedToId: replied?.id,
+          repliedToText: replied?.text,
+          repliedToSenderName: replied?.senderName,
+          repliedToType: replied?.type,
+        );
+
+    setState(() {
+      _replyingMessage = null;
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+  }
+
+  void _showMuteDialog(ChatModel chat) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Container(
+          decoration: BoxDecoration(
+            color: isDark ? zuluappDIALOGColorDarkMode : zuluappDIALOGColorLightMode,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Mute Notifications', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              const SizedBox(height: 12),
+              ListTile(
+                title: const Text('8 Hours'),
+                onTap: () {
+                  ref.read(chatProvider.notifier).toggleMuteChat(chat.id, duration: const Duration(hours: 8));
+                  Navigator.pop(context);
+                },
+              ),
+              ListTile(
+                title: const Text('1 Week'),
+                onTap: () {
+                  ref.read(chatProvider.notifier).toggleMuteChat(chat.id, duration: const Duration(days: 7));
+                  Navigator.pop(context);
+                },
+              ),
+              ListTile(
+                title: const Text('Always'),
+                onTap: () {
+                  ref.read(chatProvider.notifier).toggleMuteChat(chat.id, duration: const Duration(days: 3650));
+                  Navigator.pop(context);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showWallpaperSheet(ChatModel chat) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Container(
+          decoration: BoxDecoration(
+            color: isDark ? zuluappDIALOGColorDarkMode : zuluappDIALOGColorLightMode,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Set Wallpaper', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _wallpaperColorItem('Default', null),
+                  _wallpaperColorItem('Teal', '0xff004d40'),
+                  _wallpaperColorItem('Dark Grey', '0xff1e1e1e'),
+                  _wallpaperColorItem('Peach', '0xffffcc80'),
+                ],
+              )
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _wallpaperColorItem(String label, String? hexCode) {
+    return GestureDetector(
+      onTap: () {
+        ref.read(chatProvider.notifier).setCustomWallpaper(widget.chatId, hexCode);
+        Navigator.pop(context);
+      },
+      child: Column(
+        children: [
+          CircleAvatar(
+            radius: 24,
+            backgroundColor: hexCode != null ? Color(int.parse(hexCode)) : zuluappCHATBACKGROUNDLightMode,
+            child: hexCode == null ? const Icon(Icons.refresh, color: Colors.grey) : null,
+          ),
+          const SizedBox(height: 6),
+          Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final chatState = ref.watch(chatProvider);
+    final localization = ref.watch(localizationProvider);
+
+    // Find the current chat
+    final ChatModel chat = chatState.chats.firstWhere(
+      (c) => c.id == widget.chatId,
+      orElse: () => ChatModel(
+        id: widget.chatId,
+        name: 'Chat Room',
+        members: const [],
+        lastMessage: null,
+      ),
+    );
+
+    final messages = chatState.messages[widget.chatId] ?? [];
+    final groupedList = _groupMessages(messages);
+    final otherMember = chat.members.firstWhere((m) => m.id != 'self', orElse: () => chat.members.first);
+
+    // Dynamic background wallpaper color
+    Color wallColor = isDark ? zuluappCHATBACKGROUNDDarkMode : zuluappCHATBACKGROUNDLightMode;
+    if (chat.customWallpaperPath != null) {
+      wallColor = Color(int.parse(chat.customWallpaperPath!));
+    }
+
+    return Scaffold(
+      backgroundColor: wallColor,
+      appBar: AppBar(
+        backgroundColor: isDark ? zuluappAPPBARcolorDarkMode : zuluappAPPBARcolorLightMode,
+        foregroundColor: Colors.white,
+        titleSpacing: 0,
+        title: InkWell(
+          onTap: () => context.push('/chat-info/${chat.id}'),
+          child: Row(
+            children: [
+              ContactAvatar(user: otherMember, radius: 18, heroTag: 'avatar_${chat.id}'),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      chat.name,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      otherMember.isTyping
+                          ? 'typing...'
+                          : otherMember.isOnline
+                              ? 'online'
+                              : 'last seen recently',
+                      style: const TextStyle(fontSize: 12, color: Colors.white70),
+                    ),
+                  ],
+                ),
+              )
+            ],
+          ),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.videocam),
+            onPressed: () {
+              ref.read(callProvider.notifier).startCall(otherMember, true);
+              context.push('/call-active');
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.phone),
+            onPressed: () {
+              ref.read(callProvider.notifier).startCall(otherMember, false);
+              context.push('/call-active');
+            },
+          ),
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              switch (value) {
+                case 'mute':
+                  _showMuteDialog(chat);
+                  break;
+                case 'wallpaper':
+                  _showWallpaperSheet(chat);
+                  break;
+                case 'lock':
+                  ref.read(chatProvider.notifier).toggleLockChat(chat.id);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(chat.isLocked ? 'Chat Unlocked' : 'Chat Locked (passcode: 1234)')),
+                  );
+                  break;
+                case 'clear':
+                  ref.read(chatProvider.notifier).clearChat(chat.id);
+                  break;
+                case 'block':
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Contact Blocked')),
+                  );
+                  break;
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(value: 'mute', child: Text(chat.isMuted ? 'Unmute' : 'Mute Notifications')),
+              const PopupMenuItem(value: 'lock', child: Text('Lock Chat')),
+              const PopupMenuItem(value: 'wallpaper', child: Text('Wallpaper')),
+              const PopupMenuItem(value: 'clear', child: Text('Clear Chat')),
+              const PopupMenuItem(value: 'block', child: Text('Block Contact')),
+            ],
+          )
+        ],
+      ),
+      body: Stack(
+        children: [
+          // Background wallpaper overlay pattern (simulated)
+          Positioned.fill(
+            child: Opacity(
+              opacity: isDark ? 0.05 : 0.08,
+              child: Image.asset(
+                isDark ? 'assets/images/background_dark.png' : 'assets/images/background_light.png',
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+              ),
+            ),
+          ),
+
+          // Messages View
+          Column(
+            children: [
+              Expanded(
+                child: ListView.builder(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  itemCount: groupedList.length,
+                  itemBuilder: (context, index) {
+                    final item = groupedList[index];
+
+                    if (item is String) {
+                      // Date Sep
+                      return Center(
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: isDark ? Colors.black45 : Colors.white70,
+                            borderRadius: BorderRadius.circular(8),
+                            boxShadow: [
+                              BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 1)
+                            ],
+                          ),
+                          child: Text(
+                            item,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: zuluappGrey,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    if (item is MessageModel) {
+                      return MessageBubble(
+                        message: item,
+                        isGroup: chat.isGroup,
+                        onSwipeReply: (msg) {
+                          setState(() {
+                            _replyingMessage = msg;
+                          });
+                        },
+                        onReact: (msg, emoji) {
+                          ref.read(chatProvider.notifier).toggleReaction(chat.id, msg.id, emoji);
+                        },
+                        onLongPress: () {
+                          _showReactionOverlay(context, item);
+                        },
+                      );
+                    }
+
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ),
+
+              // Bottom Input Bar
+              ChatInputBar(
+                onSend: _handleSend,
+                replyQuoteWidget: _replyingMessage != null
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _replyingMessage!.senderName,
+                            style: TextStyle(fontWeight: FontWeight.bold, color: zuluappPRIMARYcolor),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _replyingMessage!.text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: zuluappGrey),
+                          ),
+                        ],
+                      )
+                    : null,
+                onCancelReply: () => setState(() => _replyingMessage = null),
+              ),
+            ],
+          ),
+
+          // Scroll to bottom FAB
+          if (_showScrollFab)
+            Positioned(
+              right: 16,
+              bottom: 72,
+              child: FloatingActionButton.small(
+                onPressed: () => _scrollToBottom(),
+                backgroundColor: isDark ? zuluappCONTAINERboxColorDarkMode : Colors.white,
+                foregroundColor: zuluappPRIMARYcolor,
+                child: const Icon(Icons.keyboard_double_arrow_down),
+              ),
+            )
+        ],
+      ),
+    );
+  }
+
+  void _showReactionOverlay(BuildContext context, MessageModel item) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: isDark ? zuluappDIALOGColorDarkMode : zuluappDIALOGColorLightMode,
+        contentPadding: const EdgeInsets.all(12),
+        content: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: ['👍', '❤️', '😂', '😮', '😢', '🙏'].map((emoji) {
+            return GestureDetector(
+              onTap: () {
+                ref.read(chatProvider.notifier).toggleReaction(widget.chatId, item.id, emoji);
+                Navigator.pop(context);
+              },
+              child: Text(emoji, style: const TextStyle(fontSize: 24)),
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+}
