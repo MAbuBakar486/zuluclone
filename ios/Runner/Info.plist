@@ -66,5 +66,21 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>We need your location to let you share it in chat.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>We need your location to let you share live tracking in chat.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>We need camera access to let you capture and send photos and videos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>We need photo library access to let you select and send photos and videos.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>We need microphone access to record audio for videos and voice messages.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>We need contacts access to let you select and share contacts with your friends.</string>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>UIFileSharingEnabled</key>
+	<true/>
 </dict>
 </plist>

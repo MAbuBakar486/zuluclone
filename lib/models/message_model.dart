@@ -29,6 +29,8 @@ class MessageModel {
   final String? fileName;
   final double? latitude;
   final double? longitude;
+  final bool? isLiveLocation;
+  final DateTime? liveLocationUntil;
   final String? contactName;
   final String? contactPhone;
   final List<String> reactions;
@@ -53,6 +55,8 @@ class MessageModel {
     this.fileName,
     this.latitude,
     this.longitude,
+    this.isLiveLocation,
+    this.liveLocationUntil,
     this.contactName,
     this.contactPhone,
     this.reactions = const [],
@@ -78,6 +82,8 @@ class MessageModel {
     String? fileName,
     double? latitude,
     double? longitude,
+    bool? isLiveLocation,
+    DateTime? liveLocationUntil,
     String? contactName,
     String? contactPhone,
     List<String>? reactions,
@@ -102,6 +108,8 @@ class MessageModel {
       fileName: fileName ?? this.fileName,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
+      isLiveLocation: isLiveLocation ?? this.isLiveLocation,
+      liveLocationUntil: liveLocationUntil ?? this.liveLocationUntil,
       contactName: contactName ?? this.contactName,
       contactPhone: contactPhone ?? this.contactPhone,
       reactions: reactions ?? this.reactions,

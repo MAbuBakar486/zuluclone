@@ -49,7 +49,7 @@ class _CallsTabState extends ConsumerState<CallsTab> {
       children: [
         // Filter tabs row (All / Missed)
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             children: [
               _buildFilterButton('All', !_showOnlyMissed, () => setState(() => _showOnlyMissed = false), isDark),
@@ -63,58 +63,71 @@ class _CallsTabState extends ConsumerState<CallsTab> {
         Expanded(
           child: logs.isEmpty
               ? _buildEmptyState(localization, isDark)
-              : ListView.separated(
+              : ListView.builder(
+                  padding: const EdgeInsets.only(top: 4, bottom: 24),
                   itemCount: logs.length,
-                  separatorBuilder: (context, index) => Divider(
-                    color: isDark ? Colors.white10 : Colors.black12,
-                    height: 1,
-                    indent: 80,
-                  ),
                   itemBuilder: (context, index) {
                     final log = logs[index];
-                    return Dismissible(
-                      key: Key(log.id),
-                      direction: DismissDirection.endToStart,
-                      background: Container(
-                        color: zuluappREDbuttonColor,
-                        alignment: Alignment.centerRight,
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: const Icon(Icons.delete, color: Colors.white),
+                    return Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: isDark ? zuluappCONTAINERboxColorDarkMode : Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.03),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
-                      onDismissed: (direction) {
-                        callNotifier.deleteCallLog(log.id);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Call log entry deleted'), duration: Duration(seconds: 1)),
-                        );
-                      },
-                      child: ListTile(
-                        leading: ContactAvatar(user: log.contact, radius: 24),
-                        title: Text(
-                          log.contact.name,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? zuluappWhite : zuluappBlack,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: Dismissible(
+                          key: Key(log.id),
+                          direction: DismissDirection.endToStart,
+                          background: Container(
+                            color: zuluappREDbuttonColor,
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: const Icon(Icons.delete, color: Colors.white),
                           ),
-                        ),
-                        subtitle: Row(
-                          children: [
-                            _buildCallTypeIcon(log),
-                            const SizedBox(width: 6),
-                            Text(
-                              _formatDateTime(log.timestamp),
-                              style: TextStyle(color: zuluappGrey, fontSize: 13),
-                            ),
-                          ],
-                        ),
-                        trailing: IconButton(
-                          icon: Icon(
-                            log.isVideo ? Icons.videocam : Icons.phone,
-                            color: zuluappPRIMARYcolor,
-                          ),
-                          onPressed: () {
-                            callNotifier.startCall(log.contact, log.isVideo);
-                            context.push('/call-active');
+                          onDismissed: (direction) {
+                            callNotifier.deleteCallLog(log.id);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Call log entry deleted'), duration: Duration(seconds: 1)),
+                            );
                           },
+                          child: ListTile(
+                            leading: ContactAvatar(user: log.contact, radius: 24),
+                            title: Text(
+                              log.contact.name,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: isDark ? zuluappWhite : zuluappBlack,
+                              ),
+                            ),
+                            subtitle: Row(
+                              children: [
+                                _buildCallTypeIcon(log),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _formatDateTime(log.timestamp),
+                                  style: TextStyle(color: zuluappGrey, fontSize: 13),
+                                ),
+                              ],
+                            ),
+                            trailing: IconButton(
+                              icon: Icon(
+                                log.isVideo ? Icons.videocam : Icons.phone,
+                                color: zuluappPRIMARYcolor,
+                              ),
+                              onPressed: () {
+                                callNotifier.startCall(log.contact, log.isVideo);
+                                context.push('/call-active');
+                              },
+                            ),
+                          ),
                         ),
                       ),
                     );
@@ -129,12 +142,16 @@ class _CallsTabState extends ConsumerState<CallsTab> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: active ? zuluappPRIMARYcolor : Colors.transparent,
+          color: active
+              ? zuluappPRIMARYcolor
+              : (isDark ? zuluappCONTAINERboxColorDarkMode : zuluappCONTAINERboxColorLightMode),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: active ? Colors.transparent : (isDark ? Colors.white10 : Colors.black12),
+            color: active
+                ? Colors.transparent
+                : (isDark ? Colors.white10 : Colors.black12),
           ),
         ),
         child: Text(

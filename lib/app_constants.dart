@@ -118,7 +118,7 @@ const GoogleTransalteAPIkey = 'AIzaSyCrVtKip2pEpk2urnVdSs7G1CeFEFCI7xI';
 //*--App Configurations---
 const Appname = 'ZuluApp';
 //app name shown evrywhere with the app where required
-const DEFAULT_COUNTTRYCODE_ISO = 'UK';
+const DEFAULT_COUNTTRYCODE_ISO = 'GB';
 //default country ISO 2 letter for login screen
 const DEFAULT_COUNTTRYCODE_NUMBER = '+44';
 //default country code number for login screen

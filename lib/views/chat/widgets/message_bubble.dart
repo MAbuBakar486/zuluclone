@@ -1,5 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../app_constants.dart';
 import '../../../models/message_model.dart';
 import '../../../widgets/contact_avatar.dart';
@@ -10,6 +13,8 @@ class MessageBubble extends StatelessWidget {
   final ValueChanged<MessageModel> onSwipeReply;
   final Function(MessageModel, String) onReact;
   final VoidCallback? onLongPress;
+  final VoidCallback? onStopLiveLocation;
+  final Function(String, String)? onContactMessageTap;
 
   const MessageBubble({
     super.key,
@@ -18,6 +23,8 @@ class MessageBubble extends StatelessWidget {
     required this.onSwipeReply,
     required this.onReact,
     this.onLongPress,
+    this.onStopLiveLocation,
+    this.onContactMessageTap,
   });
 
   bool get _isSelf => message.senderId == 'self';
@@ -217,6 +224,34 @@ class MessageBubble extends StatelessWidget {
     );
   }
 
+  Widget _displayImage(String? path) {
+    if (path == null || path.isEmpty) {
+      return Image.asset(
+        'assets/images/img_not_available.jpeg',
+        fit: BoxFit.cover,
+      );
+    }
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return Image.network(
+        path,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => Image.asset(
+          'assets/images/img_not_available.jpeg',
+          fit: BoxFit.cover,
+        ),
+      );
+    } else {
+      return Image.file(
+        File(path),
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => Image.asset(
+          'assets/images/img_not_available.jpeg',
+          fit: BoxFit.cover,
+        ),
+      );
+    }
+  }
+
   Widget _buildMessageContent(BuildContext context, Color textColor, bool isDark) {
     switch (message.type) {
       case MessageType.text:
@@ -231,14 +266,7 @@ class MessageBubble extends StatelessWidget {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: Image.network(
-                message.mediaUrl ?? 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=500',
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Image.asset(
-                  'assets/images/img_not_available.jpeg',
-                  fit: BoxFit.cover,
-                ),
-              ),
+              child: _displayImage(message.mediaUrl),
             ),
             if (message.text.isNotEmpty) ...[
               const SizedBox(height: 6),
@@ -253,14 +281,7 @@ class MessageBubble extends StatelessWidget {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: Image.network(
-                message.mediaUrl ?? 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=500',
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Image.asset(
-                  'assets/images/img_not_available.jpeg',
-                  fit: BoxFit.cover,
-                ),
-              ),
+              child: _displayImage(message.mediaUrl),
             ),
             CircleAvatar(
               backgroundColor: Colors.black54,
@@ -286,34 +307,45 @@ class MessageBubble extends StatelessWidget {
         );
 
       case MessageType.document:
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.insert_drive_file, color: zuluappPRIMARYcolor, size: 36),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    message.fileName ?? 'Document.pdf',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: textColor,
+        return InkWell(
+          onTap: () {
+            if (message.mediaUrl != null && message.mediaUrl!.isNotEmpty) {
+              OpenFilex.open(message.mediaUrl!);
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Document is a mock and not locally downloaded.')),
+              );
+            }
+          },
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.insert_drive_file, color: zuluappPRIMARYcolor, size: 36),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      message.fileName ?? 'Document.pdf',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: textColor,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    message.mediaSize ?? '2.4 MB',
-                    style: TextStyle(fontSize: 11, color: zuluappGrey),
-                  ),
-                ],
-              ),
-            )
-          ],
+                    const SizedBox(height: 2),
+                    Text(
+                      message.mediaSize ?? '2.4 MB',
+                      style: TextStyle(fontSize: 11, color: zuluappGrey),
+                    ),
+                  ],
+                ),
+              )
+            ],
+          ),
         );
 
       case MessageType.audio:
@@ -326,7 +358,6 @@ class MessageBubble extends StatelessWidget {
               child: Icon(Icons.play_arrow, color: Colors.green),
             ),
             const SizedBox(width: 8),
-            // Waveform animation mock
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -354,66 +385,164 @@ class MessageBubble extends StatelessWidget {
         );
 
       case MessageType.location:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.asset(
-                'assets/images/mapview.jpg',
-                width: 200,
-                height: 120,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  width: 200,
-                  height: 120,
-                  color: zuluappGrey.withOpacity(0.3),
-                  child: Icon(Icons.map, color: zuluappGrey),
+        final bool isLive = message.isLiveLocation ?? false;
+        final bool isLiveActive = isLive &&
+            message.liveLocationUntil != null &&
+            message.liveLocationUntil!.isAfter(DateTime.now());
+
+        return InkWell(
+          onTap: () async {
+            if (message.latitude != null && message.longitude != null) {
+              final url = 'https://www.google.com/maps/search/?api=1&query=${message.latitude},${message.longitude}';
+              final uri = Uri.parse(url);
+              if (await canLaunchUrl(uri)) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Could not open map.')),
+                );
+              }
+            }
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Image.asset(
+                      'assets/images/mapview.jpg',
+                      width: 200,
+                      height: 120,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        width: 200,
+                        height: 120,
+                        color: zuluappGrey.withOpacity(0.3),
+                        child: Icon(Icons.map, color: zuluappGrey),
+                      ),
+                    ),
+                    if (isLiveActive)
+                      const CircleAvatar(
+                        radius: 12,
+                        backgroundColor: Colors.white,
+                        child: CircleAvatar(
+                          radius: 10,
+                          backgroundColor: Colors.red,
+                          child: Icon(Icons.my_location, size: 12, color: Colors.white),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              '📍 Shared Location',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-            ),
-          ],
+              const SizedBox(height: 6),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isLive ? Icons.share_location : Icons.location_on,
+                    color: isLiveActive ? Colors.green : Colors.red,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    isLive
+                        ? (isLiveActive ? 'Live Location' : 'Live location ended')
+                        : (message.text.isNotEmpty && message.text != 'Shared Location' ? message.text : 'Current Location'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+              if (isLiveActive) ...[
+                const SizedBox(height: 2),
+                Text(
+                  'Active until ${DateFormat('hh:mm a').format(message.liveLocationUntil!)}',
+                  style: TextStyle(fontSize: 11, color: zuluappGrey),
+                ),
+                if (_isSelf && onStopLiveLocation != null) ...[
+                  const SizedBox(height: 4),
+                  InkWell(
+                    onTap: onStopLiveLocation,
+                    child: const Text(
+                      'Stop Sharing',
+                      style: TextStyle(
+                        color: Colors.red,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ],
+          ),
         );
 
       case MessageType.contact:
         return Container(
-          padding: const EdgeInsets.all(8),
+          width: 220,
           decoration: BoxDecoration(
             border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              CircleAvatar(
-                backgroundColor: zuluappPRIMARYcolor.withOpacity(0.1),
-                child: Icon(Icons.person, color: zuluappPRIMARYcolor),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Row(
                   children: [
-                    Text(
-                      message.contactName ?? 'John Doe',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: textColor,
+                    CircleAvatar(
+                      backgroundColor: zuluappPRIMARYcolor.withOpacity(0.1),
+                      child: Icon(Icons.person, color: zuluappPRIMARYcolor),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            message.contactName ?? 'John Doe',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: textColor,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            message.contactPhone ?? '+44 7911 000000',
+                            style: TextStyle(fontSize: 12, color: zuluappGrey),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      message.contactPhone ?? '+44 7911 000000',
-                      style: TextStyle(fontSize: 12, color: zuluappGrey),
-                    ),
+                    )
                   ],
                 ),
-              )
+              ),
+              const Divider(height: 1, thickness: 0.5),
+              TextButton(
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 36),
+                ),
+                onPressed: () {
+                  if (onContactMessageTap != null && message.contactName != null && message.contactPhone != null) {
+                    onContactMessageTap!(message.contactName!, message.contactPhone!);
+                  }
+                },
+                child: Text(
+                  'Message',
+                  style: TextStyle(
+                    color: zuluappPRIMARYcolor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
             ],
           ),
         );

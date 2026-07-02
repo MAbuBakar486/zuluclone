@@ -1,10 +1,30 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import '../../../app_constants.dart';
 import '../../../models/message_model.dart';
+import '../../../models/user_model.dart';
+import '../media_editor_screen.dart';
+import '../location_sharing_screen.dart';
+import '../contact_picker_screen.dart';
 
 class ChatInputBar extends StatefulWidget {
-  final Function(String, MessageType, {String? fileName, String? mediaSize, Duration? mediaDuration, String? contactName, String? contactPhone}) onSend;
+  final Function(
+    String,
+    MessageType, {
+    String? fileName,
+    String? mediaSize,
+    Duration? mediaDuration,
+    String? mediaUrl,
+    double? latitude,
+    double? longitude,
+    bool? isLiveLocation,
+    DateTime? liveLocationUntil,
+    String? contactName,
+    String? contactPhone,
+  }) onSend;
   final Widget? replyQuoteWidget;
   final VoidCallback? onCancelReply;
 
@@ -109,6 +129,223 @@ class _ChatInputBarState extends State<ChatInputBar> {
     return '$m:$s';
   }
 
+  final ImagePicker _picker = ImagePicker();
+
+  Future<void> _handleImageVideoSelection({required bool isCamera, required bool isVideo}) async {
+    try {
+      XFile? file;
+      if (isVideo) {
+        file = await _picker.pickVideo(
+          source: isCamera ? ImageSource.camera : ImageSource.gallery,
+        );
+      } else {
+        file = await _picker.pickImage(
+          source: isCamera ? ImageSource.camera : ImageSource.gallery,
+        );
+      }
+
+      if (file == null) return;
+
+      if (!mounted) return;
+
+      final editResult = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => MediaEditorScreen(
+            filePath: file!.path,
+            isVideo: isVideo,
+          ),
+        ),
+      );
+
+      if (editResult != null && editResult is Map<String, dynamic>) {
+        final path = editResult['path'] as String;
+        final caption = editResult['caption'] as String;
+        
+        widget.onSend(
+          caption,
+          isVideo ? MessageType.video : MessageType.image,
+          mediaUrl: path,
+          fileName: path.split('/').last,
+          mediaSize: _formatFileSize(File(path).lengthSync()),
+          mediaDuration: isVideo ? const Duration(seconds: 15) : null,
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error selecting media: $e')),
+      );
+    }
+  }
+
+  String _formatFileSize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  Future<void> _handleDocumentSelection() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.any,
+      );
+
+      if (result == null || result.files.single.path == null) return;
+
+      final file = File(result.files.single.path!);
+      final fileName = result.files.single.name;
+      final sizeString = _formatFileSize(file.lengthSync());
+
+      widget.onSend(
+        fileName,
+        MessageType.document,
+        fileName: fileName,
+        mediaSize: sizeString,
+        mediaUrl: file.path,
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error selecting document: $e')),
+      );
+    }
+  }
+
+  Future<void> _handleLocationSelection() async {
+    try {
+      final result = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const LocationSharingScreen(),
+        ),
+      );
+
+      if (result != null && result is Map<String, dynamic>) {
+        final double? lat = result['latitude'];
+        final double? lng = result['longitude'];
+        final bool isLive = result['isLive'] ?? false;
+        final Duration? duration = result['duration'];
+        final String name = result['name'] ?? 'Shared Location';
+
+        widget.onSend(
+          name,
+          MessageType.location,
+          latitude: lat,
+          longitude: lng,
+          isLiveLocation: isLive,
+          liveLocationUntil: isLive && duration != null ? DateTime.now().add(duration) : null,
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error sharing location: $e')),
+      );
+    }
+  }
+
+  Future<void> _handleContactSelection() async {
+    try {
+      final List<UserModel>? selectedContacts = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const ContactPickerScreen(),
+        ),
+      );
+
+      if (selectedContacts == null || selectedContacts.isEmpty) return;
+
+      for (var contact in selectedContacts) {
+        widget.onSend(
+          contact.name,
+          MessageType.contact,
+          contactName: contact.name,
+          contactPhone: contact.phoneNumber,
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error picking contact: $e')),
+      );
+    }
+  }
+
+  void _showCameraSourceChooser() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return Container(
+          decoration: BoxDecoration(
+            color: isDark ? zuluappDIALOGColorDarkMode : zuluappDIALOGColorLightMode,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.camera_alt),
+                  title: const Text('Take Photo'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _handleImageVideoSelection(isCamera: true, isVideo: false);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.videocam),
+                  title: const Text('Record Video'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _handleImageVideoSelection(isCamera: true, isVideo: true);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showGallerySourceChooser() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return Container(
+          decoration: BoxDecoration(
+            color: isDark ? zuluappDIALOGColorDarkMode : zuluappDIALOGColorLightMode,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.photo),
+                  title: const Text('Choose Photo'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _handleImageVideoSelection(isCamera: false, isVideo: false);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.movie),
+                  title: const Text('Choose Video'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _handleImageVideoSelection(isCamera: false, isVideo: true);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _showAttachmentSheet() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
@@ -129,15 +366,15 @@ class _ChatInputBarState extends State<ChatInputBar> {
                 children: [
                   _buildAttachmentItem(Icons.insert_drive_file, 'Document', Colors.deepPurple, () {
                     Navigator.pop(context);
-                    widget.onSend('Document.pdf', MessageType.document, fileName: 'Document.pdf', mediaSize: '3.5 MB');
+                    _handleDocumentSelection();
                   }),
                   _buildAttachmentItem(Icons.camera_alt, 'Camera', Colors.pink, () {
                     Navigator.pop(context);
-                    widget.onSend('📷 Captured Image', MessageType.image);
+                    _showCameraSourceChooser();
                   }),
                   _buildAttachmentItem(Icons.photo, 'Gallery', Colors.purple, () {
                     Navigator.pop(context);
-                    widget.onSend('📷 Selected Image', MessageType.image);
+                    _showGallerySourceChooser();
                   }),
                 ],
               ),
@@ -151,11 +388,11 @@ class _ChatInputBarState extends State<ChatInputBar> {
                   }),
                   _buildAttachmentItem(Icons.location_on, 'Location', Colors.green, () {
                     Navigator.pop(context);
-                    widget.onSend('Shared Location', MessageType.location);
+                    _handleLocationSelection();
                   }),
                   _buildAttachmentItem(Icons.person, 'Contact', Colors.blue, () {
                     Navigator.pop(context);
-                    widget.onSend('Contact Card', MessageType.contact, contactName: 'John Doe', contactPhone: '+44 7911 889900');
+                    _handleContactSelection();
                   }),
                 ],
               )
@@ -250,7 +487,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                         IconButton(
                           icon: Icon(Icons.camera_alt, color: zuluappGrey),
                           onPressed: () {
-                            widget.onSend('📷 Quick Photo', MessageType.image);
+                            _handleImageVideoSelection(isCamera: true, isVideo: false);
                           },
                         ),
                     ],

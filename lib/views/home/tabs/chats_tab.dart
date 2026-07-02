@@ -34,57 +34,39 @@ class ChatsTab extends ConsumerWidget {
     final chatState = ref.watch(chatProvider);
     final chatNotifier = ref.read(chatProvider.notifier);
     final localization = ref.watch(localizationProvider);
+    
+    // Use the reactive state to get the filtered chats
     final filtered = chatNotifier.filteredChats.where((c) => !c.isHidden).toList();
 
     return Column(
       children: [
-        // Filters Row
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: [
-              _FilterChip(
-                label: localization.translate('all'),
-                isActive: chatState.activeFilter == ChatFilter.all,
-                onTap: () => chatNotifier.setFilter(ChatFilter.all),
-              ),
-              const SizedBox(width: 8),
-              _FilterChip(
-                label: localization.translate('onlyunread'),
-                isActive: chatState.activeFilter == ChatFilter.unread,
-                onTap: () => chatNotifier.setFilter(ChatFilter.unread),
-              ),
-              const SizedBox(width: 8),
-              _FilterChip(
-                label: localization.translate('recent_filter_groups'),
-                isActive: chatState.activeFilter == ChatFilter.groups,
-                onTap: () => chatNotifier.setFilter(ChatFilter.groups),
-              ),
-              const SizedBox(width: 8),
-              _FilterChip(
-                label: localization.translate('recent_filter_broadcast'),
-                isActive: chatState.activeFilter == ChatFilter.broadcasts,
-                onTap: () => chatNotifier.setFilter(ChatFilter.broadcasts),
-              ),
-            ],
-          ),
-        ),
-
         // Chat List
         Expanded(
           child: filtered.isEmpty
               ? _buildEmptyState(context, localization, isDark)
-              : ListView.separated(
+              : ListView.builder(
+                  padding: const EdgeInsets.only(top: 4, bottom: 24),
                   itemCount: filtered.length,
-                  separatorBuilder: (context, index) => Divider(
-                    color: isDark ? Colors.white10 : Colors.black12,
-                    height: 1,
-                    indent: 80,
-                  ),
                   itemBuilder: (context, index) {
                     final chat = filtered[index];
-                    return _buildDismissibleChatTile(context, chat, chatNotifier, isDark, localization);
+                    return Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: isDark ? zuluappCONTAINERboxColorDarkMode : Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.03),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: _buildDismissibleChatTile(context, chat, chatNotifier, isDark, localization),
+                      ),
+                    );
                   },
                 ),
         ),
@@ -409,51 +391,6 @@ class ChatsTab extends ConsumerWidget {
             child: const Text('Unlock', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  final String label;
-  final bool isActive;
-  final VoidCallback onTap;
-
-  const _FilterChip({
-    required this.label,
-    required this.isActive,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: isActive
-              ? zuluappPRIMARYcolor
-              : (isDark ? zuluappCONTAINERboxColorDarkMode : zuluappCONTAINERboxColorLightMode),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isActive
-                ? Colors.transparent
-                : (isDark ? Colors.white10 : Colors.black12),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isActive
-                ? Colors.white
-                : (isDark ? zuluappWhite : zuluappBlack),
-            fontWeight: FontWeight.bold,
-            fontSize: 13,
-          ),
-        ),
       ),
     );
   }

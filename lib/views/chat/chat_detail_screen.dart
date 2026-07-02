@@ -5,9 +5,11 @@ import 'package:intl/intl.dart';
 import '../../app_constants.dart';
 import '../../models/chat_model.dart';
 import '../../models/message_model.dart';
+import '../../models/user_model.dart';
 import '../../viewmodels/chat_viewmodel.dart';
 import '../../viewmodels/call_viewmodel.dart';
 import '../../widgets/contact_avatar.dart';
+import '../../services/mock_data_service.dart';
 import 'widgets/message_bubble.dart';
 import 'widgets/chat_input_bar.dart';
 import '../../services/localization_service.dart';
@@ -96,6 +98,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     String? fileName,
     String? mediaSize,
     Duration? mediaDuration,
+    String? mediaUrl,
+    double? latitude,
+    double? longitude,
+    bool? isLiveLocation,
+    DateTime? liveLocationUntil,
     String? contactName,
     String? contactPhone,
   }) {
@@ -107,6 +114,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
           fileName: fileName,
           mediaSize: mediaSize,
           mediaDuration: mediaDuration,
+          mediaUrl: mediaUrl,
+          latitude: latitude,
+          longitude: longitude,
+          isLiveLocation: isLiveLocation,
+          liveLocationUntil: liveLocationUntil,
           contactName: contactName,
           contactPhone: contactPhone,
           repliedToId: replied?.id,
@@ -160,6 +172,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                   Navigator.pop(context);
                 },
               ),
+              const SizedBox(height: 12),
             ],
           ),
         );
@@ -400,6 +413,32 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                         onLongPress: () {
                           _showReactionOverlay(context, item);
                         },
+                        onStopLiveLocation: () {
+                          ref.read(chatProvider.notifier).stopLiveLocation(chat.id, item.id);
+                        },
+                        onContactMessageTap: (name, phone) {
+                          final userModel = MockDataService.contacts.firstWhere(
+                            (c) => c.phoneNumber.replaceAll(' ', '') == phone.replaceAll(' ', ''),
+                            orElse: () => UserModel(
+                              id: 'contact_${DateTime.now().millisecondsSinceEpoch}',
+                              name: name,
+                              username: name.toLowerCase().replaceAll(' ', ''),
+                              phoneNumber: phone,
+                              about: 'Hey there! I am using ZuluApp.',
+                            ),
+                          );
+                          final existing = chatState.chats.firstWhere(
+                            (c) => !c.isGroup && !c.isBroadcast && c.members.any((m) => m.phoneNumber.replaceAll(' ', '') == phone.replaceAll(' ', '')),
+                            orElse: () => ChatModel(id: '', name: '', members: const []),
+                          );
+                          if (existing.id.isNotEmpty) {
+                            context.push('/chat/${existing.id}');
+                          } else {
+                            final newChatId = 'chat_${userModel.id}';
+                            ref.read(chatProvider.notifier).sendMessage(chatId: newChatId, text: 'Say Hi! 👋', type: MessageType.text);
+                            context.push('/chat/$newChatId');
+                          }
+                        },
                       );
                     }
 
@@ -409,27 +448,30 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
               ),
 
               // Bottom Input Bar
-              ChatInputBar(
-                onSend: _handleSend,
-                replyQuoteWidget: _replyingMessage != null
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _replyingMessage!.senderName,
-                            style: TextStyle(fontWeight: FontWeight.bold, color: zuluappPRIMARYcolor),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _replyingMessage!.text,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: zuluappGrey),
-                          ),
-                        ],
-                      )
-                    : null,
-                onCancelReply: () => setState(() => _replyingMessage = null),
+              SafeArea(
+                bottom: MediaQuery.of(context).viewInsets.bottom == 0,
+                child: ChatInputBar(
+                  onSend: _handleSend,
+                  replyQuoteWidget: _replyingMessage != null
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _replyingMessage!.senderName,
+                              style: TextStyle(fontWeight: FontWeight.bold, color: zuluappPRIMARYcolor),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _replyingMessage!.text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: zuluappGrey),
+                            ),
+                          ],
+                        )
+                      : null,
+                  onCancelReply: () => setState(() => _replyingMessage = null),
+                ),
               ),
             ],
           ),

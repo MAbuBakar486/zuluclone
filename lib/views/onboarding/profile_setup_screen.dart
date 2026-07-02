@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../app_constants.dart';
 import '../../services/localization_service.dart';
+import '../../viewmodels/auth_viewmodel.dart';
 
 class ProfileSetupScreen extends ConsumerStatefulWidget {
   const ProfileSetupScreen({super.key});
@@ -16,6 +17,14 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   final _usernameController = TextEditingController();
   String? _avatarUrl;
   bool _isNameEmpty = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final persistedName = ref.read(authProvider).name;
+    _nameController.text = persistedName;
+    _isNameEmpty = persistedName.trim().isEmpty;
+  }
 
   @override
   void dispose() {

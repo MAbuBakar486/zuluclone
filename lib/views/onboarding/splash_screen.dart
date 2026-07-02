@@ -21,22 +21,28 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   }
 
   Future<void> _initApp() async {
-    // 1. Request Notification Permission
+    // 1. Request Notification and Location Permissions
     try {
-      await Permission.notification.request();
+      await [
+        Permission.notification,
+        Permission.locationWhenInUse,
+      ].request();
     } catch (e) {
       // Graceful fallback
     }
 
-    // 2. Fetch country code based on location
+    // 2. Load login status from secure storage
+    await ref.read(authProvider.notifier).checkLoginStatus();
+
+    // 3. Fetch country code based on location
     await ref.read(authProvider.notifier).autoFetchCountryCode();
 
-    // 3. Wait for brand animation/display
+    // 4. Wait for brand animation/display
     await Future.delayed(const Duration(seconds: 2));
 
     if (!mounted) return;
 
-    // 4. Navigate based on mock state
+    // 5. Navigate based on persistent state
     final isLoggedIn = ref.read(authProvider).isLoggedIn;
     if (isLoggedIn) {
       context.go('/home');

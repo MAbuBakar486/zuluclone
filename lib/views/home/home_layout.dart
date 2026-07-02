@@ -19,13 +19,14 @@ class HomeLayout extends ConsumerStatefulWidget {
 }
 
 class _HomeLayoutState extends ConsumerState<HomeLayout> {
-  int _currentIndex = 0;
+  int _currentIndex = 1; // 0: Updates (Status), 1: Chats, 2: Calls, 3: Settings
   bool _isSearching = false;
+  bool _showFilters = true;
   final _searchController = TextEditingController();
 
   final List<Widget> _tabs = const [
-    ChatsTab(),
     StatusTab(),
+    ChatsTab(),
     CallsTab(),
     SettingsTab(),
   ];
@@ -56,7 +57,7 @@ class _HomeLayoutState extends ConsumerState<HomeLayout> {
   }
 
   void _onSearchChanged(String query) {
-    if (_currentIndex == 0) {
+    if (_currentIndex == 1) {
       ref.read(chatProvider.notifier).setSearchQuery(query);
     }
   }
@@ -179,96 +180,177 @@ class _HomeLayoutState extends ConsumerState<HomeLayout> {
     return Scaffold(
       backgroundColor: isDark ? zuluappBACKGROUNDcolorDarkMode : zuluappBACKGROUNDcolorLightMode,
       appBar: AppBar(
-        backgroundColor: isDark ? zuluappAPPBARcolorDarkMode : zuluappAPPBARcolorLightMode,
-        foregroundColor: Colors.white,
-        title: _isSearching
-            ? TextField(
-                controller: _searchController,
-                onChanged: _onSearchChanged,
-                autofocus: true,
-                style: const TextStyle(color: Colors.white, fontSize: 18),
-                decoration: const InputDecoration(
-                  hintText: 'Search...',
-                  hintStyle: TextStyle(color: Colors.white60),
-                  border: InputBorder.none,
+        backgroundColor: _currentIndex == 1
+            ? (isDark ? zuluappBACKGROUNDcolorDarkMode : zuluappBACKGROUNDcolorLightMode)
+            : (isDark ? zuluappAPPBARcolorDarkMode : zuluappAPPBARcolorLightMode),
+        foregroundColor: _currentIndex == 1
+            ? (isDark ? Colors.white : Colors.black)
+            : Colors.white,
+        title: _currentIndex == 1
+            ? Text(
+                Appname,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 24,
+                  color: isDark ? Colors.white : Colors.black,
                 ),
               )
             : Text(
                 _currentIndex == 0
-                    ? Appname
-                    : _currentIndex == 1
-                        ? 'Updates'
-                        : _currentIndex == 2
-                            ? 'Calls'
-                            : 'Settings',
+                    ? 'Updates'
+                    : _currentIndex == 2
+                        ? 'Calls'
+                        : 'Settings',
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 22),
               ),
-        actions: [
-          if (_isSearching)
-            IconButton(
-              icon: const Icon(Icons.close),
-              onPressed: _stopSearching,
-            )
-          else ...[
-            if (_currentIndex < 3) ...[
-              IconButton(
-                icon: const Icon(Icons.search),
-                onPressed: _startSearching,
-              ),
-              IconButton(
-                icon: const Icon(Icons.camera_alt_outlined),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Camera Access simulation')),
-                  );
-                },
-              ),
-            ],
-            // Overflow Menu
-            PopupMenuButton<String>(
-              onSelected: (value) {
-                switch (value) {
-                  case 'settings':
-                    setState(() => _currentIndex = 3);
-                    break;
-                  case 'group':
-                    context.push('/new-group');
-                    break;
-                  case 'broadcast':
-                    context.push('/new-broadcast');
-                    break;
-                  case 'clearlog':
-                    _clearCallLog();
-                    break;
-                }
-              },
-              icon: const Icon(Icons.more_vert),
-              itemBuilder: (context) {
-                if (_currentIndex == 2) {
-                  return [
-                    const PopupMenuItem(value: 'clearlog', child: Text('Clear Call Log')),
-                    const PopupMenuItem(value: 'settings', child: Text('Settings')),
-                  ];
-                }
-                if (_currentIndex == 1) {
-                  return [
-                    const PopupMenuItem(value: 'privacy', child: Text('Status Privacy')),
-                    const PopupMenuItem(value: 'settings', child: Text('Settings')),
-                  ];
-                }
-                return [
-                  const PopupMenuItem(value: 'group', child: Text('New Group')),
-                  const PopupMenuItem(value: 'broadcast', child: Text('New Broadcast')),
-                  const PopupMenuItem(value: 'devices', child: Text('Linked Devices')),
-                  const PopupMenuItem(value: 'starred', child: Text('Starred Messages')),
-                  const PopupMenuItem(value: 'settings', child: Text('Settings')),
-                ];
-              },
-            ),
-          ]
-        ],
+        actions: _currentIndex == 1
+            ? [
+                GestureDetector(
+                  onTap: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Camera Access simulation')),
+                    );
+                  },
+                  child: CircleAvatar(
+                    radius: 20,
+                    backgroundColor: isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.05),
+                    child: Icon(
+                      Icons.camera_alt_outlined,
+                      color: isDark ? Colors.white : Colors.black87,
+                      size: 20,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                GestureDetector(
+                  onTap: _showFabMenu,
+                  child: CircleAvatar(
+                    radius: 20,
+                    backgroundColor: isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.05),
+                    child: Icon(
+                      Icons.add,
+                      color: isDark ? Colors.white : Colors.black87,
+                      size: 20,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+              ]
+            : _currentIndex == 3
+                ? [] // No actions for Settings page
+                : [
+                if (_currentIndex < 3)
+                  IconButton(
+                    icon: const Icon(Icons.search),
+                    onPressed: _startSearching,
+                  ),
+                PopupMenuButton<String>(
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'settings':
+                        setState(() => _currentIndex = 3);
+                        break;
+                      case 'group':
+                        context.push('/new-group');
+                        break;
+                      case 'broadcast':
+                        context.push('/new-broadcast');
+                        break;
+                      case 'clearlog':
+                        _clearCallLog();
+                        break;
+                    }
+                  },
+                  icon: const Icon(Icons.more_vert),
+                  itemBuilder: (context) {
+                    if (_currentIndex == 2) {
+                      return [
+                        const PopupMenuItem(value: 'clearlog', child: Text('Clear Call Log')),
+                        const PopupMenuItem(value: 'settings', child: Text('Settings')),
+                      ];
+                    }
+                    if (_currentIndex == 0) {
+                      return [
+                        const PopupMenuItem(value: 'privacy', child: Text('Status Privacy')),
+                        const PopupMenuItem(value: 'settings', child: Text('Settings')),
+                      ];
+                    }
+                    return [
+                      const PopupMenuItem(value: 'group', child: Text('New Group')),
+                      const PopupMenuItem(value: 'broadcast', child: Text('New Broadcast')),
+                      const PopupMenuItem(value: 'devices', child: Text('Linked Devices')),
+                      const PopupMenuItem(value: 'starred', child: Text('Starred Messages')),
+                      const PopupMenuItem(value: 'settings', child: Text('Settings')),
+                    ];
+                  },
+                ),
+              ],
       ),
-      body: _tabs[_currentIndex],
+      body: _currentIndex == 1
+          ? Column(
+              children: [
+                // Persistent Search Bar (Exclusive to Chats)
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.white.withOpacity(0.06) : Colors.white,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.02),
+                        blurRadius: 5,
+                        offset: const Offset(0, 2),
+                      )
+                    ],
+                    border: Border.all(
+                      color: isDark ? Colors.white10 : Colors.grey.shade200,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.search, color: zuluappGrey, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _searchController,
+                          onChanged: _onSearchChanged,
+                          style: TextStyle(
+                            color: isDark ? zuluappWhite : zuluappBlack,
+                            fontSize: 15,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: 'Search',
+                            hintStyle: TextStyle(
+                              color: zuluappGrey.withOpacity(0.5),
+                              fontSize: 15,
+                            ),
+                            border: InputBorder.none,
+                          ),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _showFilters = !_showFilters;
+                          });
+                        },
+                        child: Icon(
+                          Icons.filter_list,
+                          color: _showFilters ? zuluappPRIMARYcolor : zuluappGrey,
+                          size: 20,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_showFilters)
+                  const _HomeFiltersRow(),
+                Expanded(child: _tabs[1]),
+              ],
+            )
+          : _tabs[_currentIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (index) {
@@ -281,14 +363,14 @@ class _HomeLayoutState extends ConsumerState<HomeLayout> {
         indicatorColor: zuluappPRIMARYcolor.withOpacity(0.2),
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.chat_bubble_outline),
-            selectedIcon: Icon(Icons.chat_bubble),
-            label: 'Chats',
-          ),
-          NavigationDestination(
             icon: Icon(Icons.circle_outlined),
             selectedIcon: Icon(Icons.donut_large),
             label: 'Updates',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.chat_bubble_outline),
+            selectedIcon: Icon(Icons.chat_bubble),
+            label: 'Chats',
           ),
           NavigationDestination(
             icon: Icon(Icons.phone_outlined),
@@ -309,7 +391,7 @@ class _HomeLayoutState extends ConsumerState<HomeLayout> {
   Widget? _buildFab() {
     if (_currentIndex == 3) return null;
 
-    if (_currentIndex == 0) {
+    if (_currentIndex == 1) {
       return FloatingActionButton(
         onPressed: _showFabMenu,
         backgroundColor: zuluappPRIMARYcolor,
@@ -318,7 +400,7 @@ class _HomeLayoutState extends ConsumerState<HomeLayout> {
       );
     }
 
-    if (_currentIndex == 1) {
+    if (_currentIndex == 0) {
       return Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
@@ -343,14 +425,114 @@ class _HomeLayoutState extends ConsumerState<HomeLayout> {
       );
     }
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     // Calls Tab
     return FloatingActionButton(
+      
       onPressed: () {
         context.push('/new-chat'); // reuse contact picker for new calls
       },
-      backgroundColor: zuluappPRIMARYcolor,
+      backgroundColor: isDark ? const Color(0xff1d2931) : const Color(0xff3f4c5e),
       foregroundColor: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: const Icon(Icons.add_call),
+    );
+  }
+}
+
+class _HomeFiltersRow extends ConsumerWidget {
+  const _HomeFiltersRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final chatState = ref.watch(chatProvider);
+    final chatNotifier = ref.read(chatProvider.notifier);
+    final localization = ref.watch(localizationProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          _FilterChip(
+            label: localization.translate('all'),
+            isActive: chatState.activeFilter == ChatFilter.all,
+            onTap: () => chatNotifier.setFilter(ChatFilter.all),
+          ),
+          const SizedBox(width: 8),
+          _FilterChip(
+            label: localization.translate('onlyunread'),
+            isActive: chatState.activeFilter == ChatFilter.unread,
+            onTap: () => chatNotifier.setFilter(ChatFilter.unread),
+          ),
+          const SizedBox(width: 8),
+          _FilterChip(
+            label: localization.translate('recent_filter_chats'),
+            isActive: chatState.activeFilter == ChatFilter.chats,
+            onTap: () => chatNotifier.setFilter(ChatFilter.chats),
+          ),
+          const SizedBox(width: 8),
+          _FilterChip(
+            label: localization.translate('recent_filter_groups'),
+            isActive: chatState.activeFilter == ChatFilter.groups,
+            onTap: () => chatNotifier.setFilter(ChatFilter.groups),
+          ),
+          const SizedBox(width: 8),
+          _FilterChip(
+            label: localization.translate('recent_filter_broadcast'),
+            isActive: chatState.activeFilter == ChatFilter.broadcasts,
+            onTap: () => chatNotifier.setFilter(ChatFilter.broadcasts),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  final String label;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  const _FilterChip({
+    required this.label,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isActive
+              ? zuluappPRIMARYcolor
+              : (isDark ? zuluappCONTAINERboxColorDarkMode : zuluappCONTAINERboxColorLightMode),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isActive
+                ? Colors.transparent
+                : (isDark ? Colors.white10 : Colors.black12),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isActive
+                ? Colors.white
+                : (isDark ? zuluappWhite : zuluappBlack),
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
+          ),
+        ),
+      ),
     );
   }
 }

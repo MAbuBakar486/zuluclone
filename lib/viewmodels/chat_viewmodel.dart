@@ -7,6 +7,7 @@ import '../services/mock_data_service.dart';
 enum ChatFilter {
   all,
   unread,
+  chats,
   groups,
   broadcasts,
 }
@@ -77,6 +78,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
       case ChatFilter.unread:
         list = list.where((c) => c.unreadCount > 0).toList();
         break;
+      case ChatFilter.chats:
+        list = list.where((c) => !c.isGroup && !c.isBroadcast).toList();
+        break;
       case ChatFilter.groups:
         list = list.where((c) => c.isGroup).toList();
         break;
@@ -112,6 +116,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
     String? mediaUrl,
     double? latitude,
     double? longitude,
+    bool? isLiveLocation,
+    DateTime? liveLocationUntil,
     String? contactName,
     String? contactPhone,
     String? repliedToId,
@@ -134,6 +140,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
       mediaUrl: mediaUrl,
       latitude: latitude,
       longitude: longitude,
+      isLiveLocation: isLiveLocation,
+      liveLocationUntil: liveLocationUntil,
       contactName: contactName,
       contactPhone: contactPhone,
       repliedToId: repliedToId,
@@ -390,6 +398,24 @@ class ChatNotifier extends StateNotifier<ChatState> {
     updatedMessages[chatId] = [chat.lastMessage!];
 
     state = state.copyWith(chats: updatedChats, messages: updatedMessages);
+  }
+
+  void stopLiveLocation(String chatId, String messageId) {
+    if (!mounted) return;
+    final currentMsgs = state.messages[chatId];
+    if (currentMsgs == null) return;
+
+    final updated = currentMsgs.map((m) {
+      if (m.id == messageId) {
+        return m.copyWith(liveLocationUntil: DateTime.now());
+      }
+      return m;
+    }).toList();
+
+    final updatedMessages = Map<String, List<MessageModel>>.from(state.messages);
+    updatedMessages[chatId] = updated;
+
+    state = state.copyWith(messages: updatedMessages);
   }
 }
 
