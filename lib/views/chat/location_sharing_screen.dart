@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../../app_constants.dart';
 
 class LocationSharingScreen extends StatefulWidget {
@@ -14,6 +15,7 @@ class _LocationSharingScreenState extends State<LocationSharingScreen> {
   Position? _currentPosition;
   bool _isLoading = true;
   String _errorMsg = '';
+  GoogleMapController? _mapController;
   
   // List of nearby places loaded dynamically once GPS is obtained
   List<Map<String, dynamic>> _nearbyPlaces = [];
@@ -56,6 +58,9 @@ class _LocationSharingScreenState extends State<LocationSharingScreen> {
         _currentPosition = position;
         _isLoading = false;
         _buildNearbyPlaces(position.latitude, position.longitude);
+        _mapController?.animateCamera(
+          CameraUpdate.newLatLng(LatLng(position.latitude, position.longitude)),
+        );
       });
     } catch (e) {
       setState(() {
@@ -204,22 +209,39 @@ class _LocationSharingScreenState extends State<LocationSharingScreen> {
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
-                // Visual Mock Interactive Map View
-                Container(
+                // Real Google Map View
+                SizedBox(
                   height: 250,
                   width: double.infinity,
-                  color: isDark ? Colors.grey[900] : Colors.blue[50],
                   child: Stack(
-                    alignment: Alignment.center,
                     children: [
-                      // Grid-like background to look like a vector map
-                      CustomPaint(
-                        painter: GridMapPainter(isDark: isDark),
-                        child: Container(),
+                      GoogleMap(
+                        initialCameraPosition: CameraPosition(
+                          target: LatLng(
+                            _currentPosition?.latitude ?? 51.5074,
+                            _currentPosition?.longitude ?? -0.1278,
+                          ),
+                          zoom: 15,
+                        ),
+                        onMapCreated: (controller) {
+                          _mapController = controller;
+                          if (isDark) {
+                            _mapController?.setMapStyle(_darkMapStyle);
+                          }
+                        },
+                        myLocationEnabled: true,
+                        myLocationButtonEnabled: false,
+                        markers: {
+                          Marker(
+                            markerId: const MarkerId('current_pos'),
+                            position: LatLng(
+                              _currentPosition?.latitude ?? 51.5074,
+                              _currentPosition?.longitude ?? -0.1278,
+                            ),
+                          ),
+                        },
                       ),
-                      // Pulsing GPS dot
-                      const LocationPulseIndicator(),
-                      // Compass / Calibration Overlay
+                      // Calibration / GPS Button Overlay
                       Positioned(
                         right: 12,
                         bottom: 12,
@@ -227,7 +249,7 @@ class _LocationSharingScreenState extends State<LocationSharingScreen> {
                           heroTag: 'gps_btn',
                           backgroundColor: isDark ? Colors.grey[800] : Colors.white,
                           child: Icon(Icons.my_location, color: zuluappPRIMARYcolor),
-                          onPressed: () {},
+                          onPressed: _getLocation,
                         ),
                       ),
                       if (_errorMsg.isNotEmpty)
@@ -344,116 +366,194 @@ class _LocationSharingScreenState extends State<LocationSharingScreen> {
             ),
     );
   }
-}
 
-class LocationPulseIndicator extends StatefulWidget {
-  const LocationPulseIndicator({super.key});
-
-  @override
-  State<LocationPulseIndicator> createState() => _LocationPulseIndicatorState();
-}
-
-class _LocationPulseIndicatorState extends State<LocationPulseIndicator>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _animController;
-
-  @override
-  void initState() {
-    super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat();
+  // Dark Map Style JSON
+  static const String _darkMapStyle = '''
+[
+  {
+    "elementType": "geometry",
+    "stylers": [
+      {
+        "color": "#212121"
+      }
+    ]
+  },
+  {
+    "elementType": "labels.icon",
+    "stylers": [
+      {
+        "visibility": "off"
+      }
+    ]
+  },
+  {
+    "elementType": "labels.text.fill",
+    "stylers": [
+      {
+        "color": "#757575"
+      }
+    ]
+  },
+  {
+    "elementType": "labels.text.stroke",
+    "stylers": [
+      {
+        "color": "#212121"
+      }
+    ]
+  },
+  {
+    "featureType": "administrative",
+    "elementType": "geometry",
+    "stylers": [
+      {
+        "color": "#757575"
+      }
+    ]
+  },
+  {
+    "featureType": "administrative.country",
+    "elementType": "labels.text.fill",
+    "stylers": [
+      {
+        "color": "#9e9e9e"
+      }
+    ]
+  },
+  {
+    "featureType": "administrative.land_parcel",
+    "stylers": [
+      {
+        "visibility": "off"
+      }
+    ]
+  },
+  {
+    "featureType": "administrative.locality",
+    "elementType": "labels.text.fill",
+    "stylers": [
+      {
+        "color": "#bdbdbd"
+      }
+    ]
+  },
+  {
+    "featureType": "poi",
+    "elementType": "labels.text.fill",
+    "stylers": [
+      {
+        "color": "#757575"
+      }
+    ]
+  },
+  {
+    "featureType": "poi.park",
+    "elementType": "geometry",
+    "stylers": [
+      {
+        "color": "#181818"
+      }
+    ]
+  },
+  {
+    "featureType": "poi.park",
+    "elementType": "labels.text.fill",
+    "stylers": [
+      {
+        "color": "#616161"
+      }
+    ]
+  },
+  {
+    "featureType": "poi.park",
+    "elementType": "labels.text.stroke",
+    "stylers": [
+      {
+        "color": "#1b1b1b"
+      }
+    ]
+  },
+  {
+    "featureType": "road",
+    "elementType": "geometry.fill",
+    "stylers": [
+      {
+        "color": "#2c2c2c"
+      }
+    ]
+  },
+  {
+    "featureType": "road",
+    "elementType": "labels.text.fill",
+    "stylers": [
+      {
+        "color": "#8a8a8a"
+      }
+    ]
+  },
+  {
+    "featureType": "road.arterial",
+    "elementType": "geometry",
+    "stylers": [
+      {
+        "color": "#373737"
+      }
+    ]
+  },
+  {
+    "featureType": "road.highway",
+    "elementType": "geometry",
+    "stylers": [
+      {
+        "color": "#3c3c3c"
+      }
+    ]
+  },
+  {
+    "featureType": "road.highway.controlled_access",
+    "elementType": "geometry",
+    "stylers": [
+      {
+        "color": "#4e4e4e"
+      }
+    ]
+  },
+  {
+    "featureType": "road.local",
+    "elementType": "labels.text.fill",
+    "stylers": [
+      {
+        "color": "#616161"
+      }
+    ]
+  },
+  {
+    "featureType": "transit",
+    "elementType": "labels.text.fill",
+    "stylers": [
+      {
+        "color": "#757575"
+      }
+    ]
+  },
+  {
+    "featureType": "water",
+    "elementType": "geometry",
+    "stylers": [
+      {
+        "color": "#000000"
+      }
+    ]
+  },
+  {
+    "featureType": "water",
+    "elementType": "labels.text.fill",
+    "stylers": [
+      {
+        "color": "#3d3d3d"
+      }
+    ]
   }
-
-  @override
-  void dispose() {
-    _animController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _animController,
-      builder: (context, child) {
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              width: 50 * _animController.value,
-              height: 50 * _animController.value,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: zuluappPRIMARYcolor.withOpacity(1.0 - _animController.value),
-              ),
-            ),
-            CircleAvatar(
-              radius: 8,
-              backgroundColor: Colors.white,
-              child: CircleAvatar(
-                radius: 6,
-                backgroundColor: zuluappPRIMARYcolor,
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class GridMapPainter extends CustomPainter {
-  final bool isDark;
-
-  GridMapPainter({required this.isDark});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final gridPaint = Paint()
-      ..color = isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.04)
-      ..strokeWidth = 1.0;
-
-    final roadPaint = Paint()
-      ..color = isDark ? Colors.white.withOpacity(0.12) : Colors.white
-      ..strokeWidth = 12.0
-      ..strokeCap = StrokeCap.round;
-
-    final roadOutlinePaint = Paint()
-      ..color = isDark ? Colors.black45 : Colors.black12
-      ..strokeWidth = 14.0
-      ..strokeCap = StrokeCap.round;
-
-    // Draw Grid Lines
-    double spacing = 40.0;
-    for (double x = 0; x < size.width; x += spacing) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
-    }
-    for (double y = 0; y < size.height; y += spacing) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
-    }
-
-    // Draw Mock Roads
-    List<List<Offset>> roads = [
-      [Offset(0, size.height * 0.3), Offset(size.width, size.height * 0.4)],
-      [Offset(size.width * 0.3, 0), Offset(size.width * 0.4, size.height)],
-      [Offset(size.width * 0.1, size.height * 0.8), Offset(size.width * 0.9, size.height * 0.2)],
-    ];
-
-    for (var road in roads) {
-      canvas.drawLine(road[0], road[1], roadOutlinePaint);
-      canvas.drawLine(road[0], road[1], roadPaint);
-    }
-
-    // Draw Park Areas
-    final parkPaint = Paint()
-      ..color = Colors.green.withOpacity(isDark ? 0.08 : 0.15)
-      ..style = PaintingStyle.fill;
-    
-    canvas.drawRect(Rect.fromLTWH(size.width * 0.05, size.height * 0.05, size.width * 0.25, size.height * 0.25), parkPaint);
-    canvas.drawRect(Rect.fromLTWH(size.width * 0.6, size.height * 0.5, size.width * 0.3, size.height * 0.4), parkPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+]
+''';
 }

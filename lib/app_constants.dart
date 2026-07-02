@@ -113,6 +113,9 @@ const GiphyAPIKey = 'tirx2sqXg36dlpiSDaee1k3CdrYLD7IF';
 
 // *--Google Translation API Configurations---
 const GoogleTransalteAPIkey = 'AIzaSyCrVtKip2pEpk2urnVdSs7G1CeFEFCI7xI';
+
+// *--Google Maps API Configurations---
+const GoogleMapsAPIkey = 'AIzaSyCrVtKip2pEpk2urnVdSs7G1CeFEFCI7xI';
 // Set this api key if you want to enable TEXT message translation. Enable the "Cloud Translation API for your Project from the Google Cloud Platform dashboard: https://console.cloud.google.com/marketplace/product/google/translate.googleapis.com. Then go to "Credentials" and create a API key and paste it here. Leave it blank '' if you don't want translate feature in app.
 
 //*--App Configurations---
@@ -129,6 +132,6 @@ const FONTFAMILY_NAME_ONLY_LOGO = '';
 // make sure you have registered the font in pubspec.yaml
 
 //--WARNING----- PLEASE DONT EDIT THE BELOW LINES UNLESS YOU ARE A DEVELOPER -------
-const SplashPath = 'assets/images/splash.jpeg';
-const AppLogoPathDarkModeLogo = 'assets/images/applogo_light.png';
-const AppLogoPathLightModeLogo = 'assets/images/applogo_dark.png';
+const SplashPath = 'assets/appicon/appicon.jpg';
+const AppLogoPathDarkModeLogo = 'assets/appicon/appicon.jpg';
+const AppLogoPathLightModeLogo = 'assets/appicon/appicon.jpg';

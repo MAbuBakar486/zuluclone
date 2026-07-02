@@ -34,11 +34,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     // 2. Load login status from secure storage
     await ref.read(authProvider.notifier).checkLoginStatus();
 
-    // 3. Fetch country code based on location
-    await ref.read(authProvider.notifier).autoFetchCountryCode();
+    // 3. Fetch country code based on location (with a timeout so splash doesn't hang)
+    await ref.read(authProvider.notifier).autoFetchCountryCode().timeout(
+      const Duration(seconds: 6),
+      onTimeout: () => print('Country auto-detection timed out at Splash'),
+    ).catchError((_) => null);
 
     // 4. Wait for brand animation/display
-    await Future.delayed(const Duration(seconds: 2));
+    await Future.delayed(const Duration(seconds: 1));
 
     if (!mounted) return;
 

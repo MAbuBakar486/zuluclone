@@ -115,10 +115,20 @@ class SettingsTab extends ConsumerWidget {
           subtitle: 'Log out from ZuluApp',
           isDark: isDark,
           textColor: zuluappREDbuttonColor,
-          onTap: () {
-            ref.read(authProvider.notifier).logout();
-            context.go('/phone');
-          },
+          onTap: () => _showLogoutDialog(context, ref),
+        ),
+        const SizedBox(height: 20),
+        Center(
+          child: Column(
+            children: [
+              Icon(Icons.lock, size: 14, color: zuluappGrey),
+              const SizedBox(height: 4),
+              Text(
+                localization.translate('encryptionshort'),
+                style: TextStyle(color: zuluappGrey, fontSize: 12),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 30),
       ],
@@ -222,6 +232,32 @@ class SettingsTab extends ConsumerWidget {
         const SizedBox(width: 4),
         Text(label, style: TextStyle(fontSize: 10, color: zuluappGrey)),
       ],
+    );
+  }
+
+  void _showLogoutDialog(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: isDark ? zuluappDIALOGColorDarkMode : zuluappDIALOGColorLightMode,
+        title: const Text('Logout'),
+        content: const Text('Are you sure you want to logout?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              ref.read(authProvider.notifier).logout();
+              context.go('/phone');
+            },
+            child: const Text('Logout', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
     );
   }
 

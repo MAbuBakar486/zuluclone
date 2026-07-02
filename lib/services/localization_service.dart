@@ -9,13 +9,17 @@ class LocalizationService {
 
   static Future<LocalizationService> load() async {
     try {
+      print('Loading localization from lib/en.json...');
       final jsonString = await rootBundle.loadString('lib/en.json');
+      print('Loaded JSON string: \${jsonString.substring(0, 50)}...');
       final Map<String, dynamic> jsonMap = json.decode(jsonString);
       final localizedStrings = jsonMap.map((key, value) {
         return MapEntry(key, value.toString());
       });
+      print('Parsed \${localizedStrings.length} keys');
       return LocalizationService(localizedStrings);
     } catch (e) {
+      print('Error loading localization: \$e');
       // Fallback in case of error loading asset
       return LocalizationService({});
     }

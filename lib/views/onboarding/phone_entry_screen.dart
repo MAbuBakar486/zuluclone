@@ -153,7 +153,7 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen> {
                               )
                             ],
                             image: const DecorationImage(
-                              image: AssetImage('assets/images/splash.jpeg'),
+                              image: AssetImage(SplashPath),
                               fit: BoxFit.cover,
                             ),
                           ),
@@ -268,57 +268,75 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen> {
                             
                             const SizedBox(height: 16),
                             
-                            // Name Field Group
-                            Container(
-                              height: 58,
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: currentlyDark ? Colors.white24 : Colors.grey.shade300,
-                                  width: 1,
-                                ),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                                    child: Icon(
-                                      Icons.person_outline,
-                                      color: zuluappGrey,
-                                    ),
-                                  ),
-                                  Container(
-                                    width: 1,
-                                    height: 28,
+                            // Name Field Group - Show only for new users
+                            if (state.isNewUser)
+                              Container(
+                                height: 58,
+                                decoration: BoxDecoration(
+                                  border: Border.all(
                                     color: currentlyDark ? Colors.white24 : Colors.grey.shade300,
+                                    width: 1,
                                   ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _nameController,
-                                      keyboardType: TextInputType.name,
-                                      onChanged: (_) => _validate(),
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        color: currentlyDark ? zuluappWhite : zuluappBlack,
-                                      ),
-                                      decoration: InputDecoration(
-                                        hintText: 'Enter your name',
-                                        hintStyle: TextStyle(
-                                          color: zuluappGrey.withOpacity(0.5),
-                                          fontSize: 15,
-                                        ),
-                                        border: InputBorder.none,
-                                        contentPadding: EdgeInsets.zero,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                                      child: Icon(
+                                        Icons.person_outline,
+                                        color: zuluappGrey,
                                       ),
                                     ),
-                                  ),
-                                ],
+                                    Container(
+                                      width: 1,
+                                      height: 28,
+                                      color: currentlyDark ? Colors.white24 : Colors.grey.shade300,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _nameController,
+                                        keyboardType: TextInputType.name,
+                                        onChanged: (val) {
+                                          ref.read(authProvider.notifier).updateName(val);
+                                          _validate();
+                                        },
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          color: currentlyDark ? zuluappWhite : zuluappBlack,
+                                        ),
+                                        decoration: InputDecoration(
+                                          hintText: 'Enter your name',
+                                          hintStyle: TextStyle(
+                                            color: zuluappGrey.withOpacity(0.5),
+                                            fontSize: 15,
+                                          ),
+                                          border: InputBorder.none,
+                                          contentPadding: EdgeInsets.zero,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
                             
-                            const SizedBox(height: 20),
+                            if (state.isNewUser) const SizedBox(height: 20),
                             
+                            if (!state.isNewUser && state.name.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 20, top: 10),
+                                child: Text(
+                                  'Welcome back, ${state.name}!',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: zuluappPRIMARYcolor,
+                                  ),
+                                ),
+                              ),
+
                             Text(
                               'Send an SMS Code to verify your number',
                               textAlign: TextAlign.center,
@@ -330,10 +348,20 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen> {
                             
                             const SizedBox(height: 24),
                             
+                            if (state.verificationError.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 16),
+                                child: Text(
+                                  state.verificationError,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: Colors.red, fontSize: 13, fontWeight: FontWeight.w500),
+                                ),
+                              ),
+
                             SizedBox(
                               height: 52,
                               child: ElevatedButton(
-                                onPressed: _isPhoneValid && _isNameValid && !state.isLoading ? _submit : null,
+                                onPressed: _isPhoneValid && (state.isNewUser ? _isNameValid : true) && !state.isLoading ? _submit : null,
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: zuluappcyanColor500,
                                   foregroundColor: Colors.black,

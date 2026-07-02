@@ -23,16 +23,24 @@ class ChatDetailScreen extends ConsumerStatefulWidget {
   ConsumerState<ChatDetailScreen> createState() => _ChatDetailScreenState();
 }
 
+class EncryptionMarker {
+  const EncryptionMarker();
+}
+
 class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   final _scrollController = ScrollController();
   bool _showScrollFab = false;
   MessageModel? _replyingMessage;
 
+  // Cache for performance on large lists
+  List<dynamic>? _cachedGroupedList;
+  List<MessageModel>? _lastMessages;
+  static final _dateFormatter = DateFormat('dd MMMM yyyy');
+
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom(animated: false));
   }
 
   @override
@@ -45,7 +53,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   void _onScroll() {
     final offset = _scrollController.offset;
     setState(() {
-      _showScrollFab = offset > 300;
+      _showScrollFab = offset > 70;
     });
   }
 
@@ -53,12 +61,12 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     if (!_scrollController.hasClients) return;
     if (animated) {
       _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
+        0,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
       );
     } else {
-      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      _scrollController.jumpTo(0);
     }
   }
 
@@ -73,22 +81,31 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     } else if (msgDate == yesterday) {
       return 'Yesterday';
     } else {
-      return DateFormat('dd MMMM yyyy').format(dateTime);
+      return _dateFormatter.format(dateTime);
     }
   }
 
   List<dynamic> _groupMessages(List<MessageModel> messages) {
-    final List<dynamic> grouped = [];
-    String? currentHeader;
+    if (messages.isEmpty) return [const EncryptionMarker()];
 
-    for (var msg in messages) {
-      final header = _getDateGroupString(msg.timestamp);
-      if (header != currentHeader) {
-        currentHeader = header;
-        grouped.add(header); // Add date string header
+    final List<dynamic> grouped = [];
+    // We work backwards for reverse:true ListView
+    final reversedMsgs = messages.reversed.toList();
+
+    for (int i = 0; i < reversedMsgs.length; i++) {
+      final msg = reversedMsgs[i];
+      grouped.add(msg);
+
+      final currentHeader = _getDateGroupString(msg.timestamp);
+      final nextMsg = i + 1 < reversedMsgs.length ? reversedMsgs[i + 1] : null;
+      final nextHeader = nextMsg != null ? _getDateGroupString(nextMsg.timestamp) : null;
+
+      if (currentHeader != nextHeader) {
+        grouped.add(currentHeader);
       }
-      grouped.add(msg); // Add message object
     }
+
+    grouped.add(const EncryptionMarker());
     return grouped;
   }
 
@@ -252,7 +269,14 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     );
 
     final messages = chatState.messages[widget.chatId] ?? [];
-    final groupedList = _groupMessages(messages);
+
+    // Memoized grouping for performance
+    if (_cachedGroupedList == null || _lastMessages != messages) {
+      _lastMessages = messages;
+      _cachedGroupedList = _groupMessages(messages);
+    }
+    final groupedList = _cachedGroupedList!;
+
     final otherMember = chat.members.firstWhere((m) => m.id != 'self', orElse: () => chat.members.first);
 
     // Dynamic background wallpaper color
@@ -368,10 +392,47 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
               Expanded(
                 child: ListView.builder(
                   controller: _scrollController,
+                  reverse: true,
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   itemCount: groupedList.length,
                   itemBuilder: (context, index) {
                     final item = groupedList[index];
+
+                    if (item is EncryptionMarker) {
+                      return Center(
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 20, horizontal: 30),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xff182229)
+                                : const Color(0xfffff9c4),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.lock,
+                                size: 12,
+                                color: isDark ? const Color(0xffffd279) : Colors.black54,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  localization.translate('chatencryption'),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: isDark ? const Color(0xffffd279) : Colors.black54,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
 
                     if (item is String) {
                       // Date Sep
@@ -480,7 +541,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
           if (_showScrollFab)
             Positioned(
               right: 16,
-              bottom: 72,
+              bottom: 120,
               child: FloatingActionButton.small(
                 onPressed: () => _scrollToBottom(),
                 backgroundColor: isDark ? zuluappCONTAINERboxColorDarkMode : Colors.white,

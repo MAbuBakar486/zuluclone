@@ -22,7 +22,6 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   @override
   void initState() {
     super.initState();
-    _startAutofillSimulation();
   }
 
   @override
@@ -51,12 +50,13 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   Future<void> _verify(String code) async {
     final success = await ref.read(authProvider.notifier).verifyOtp(code);
     if (success && mounted) {
-      context.go('/setup-profile');
+      context.go('/home');
     }
   }
 
   void _onOtpChanged(String value, int index) {
     if (value.isNotEmpty) {
+      ref.read(authProvider.notifier).clearError();
       if (index < 5) {
         _focusNodes[index + 1].requestFocus();
       } else {
@@ -75,7 +75,6 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
 
   void _resend() {
     ref.read(authProvider.notifier).sendVerificationCode();
-    _startAutofillSimulation();
   }
 
   @override
@@ -185,7 +184,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                               )
                             ],
                             image: const DecorationImage(
-                              image: AssetImage('assets/images/splash.jpeg'),
+                              image: AssetImage(SplashPath),
                               fit: BoxFit.cover,
                             ),
                           ),
@@ -225,41 +224,42 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: List.generate(6, (index) {
-                                return Container(
-                                  margin: EdgeInsets.symmetric(horizontal: index == 3 ? 8 : 4),
-                                  width: 42,
-                                  height: 52,
-                                  child: TextField(
-                                    controller: _controllers[index],
-                                    focusNode: _focusNodes[index],
-                                    onChanged: (val) => _onOtpChanged(val, index),
-                                    keyboardType: TextInputType.number,
-                                    textAlign: TextAlign.center,
-                                    maxLength: 1,
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                      color: currentlyDark ? zuluappWhite : zuluappBlack,
-                                    ),
-                                    decoration: InputDecoration(
-                                      counterText: '',
-                                      fillColor: currentlyDark
-                                          ? Colors.white.withOpacity(0.05)
-                                          : const Color(0xfff4f5f6),
-                                      filled: true,
-                                      contentPadding: EdgeInsets.zero,
-                                      enabledBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        borderSide: BorderSide(
-                                          color: currentlyDark ? Colors.white10 : Colors.grey.shade200,
-                                          width: 1,
-                                        ),
+                                return Flexible(
+                                  child: Container(
+                                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                                    height: 56,
+                                    child: TextField(
+                                      controller: _controllers[index],
+                                      focusNode: _focusNodes[index],
+                                      onChanged: (val) => _onOtpChanged(val, index),
+                                      keyboardType: TextInputType.number,
+                                      textAlign: TextAlign.center,
+                                      maxLength: 1,
+                                      style: TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.bold,
+                                        color: currentlyDark ? zuluappWhite : zuluappBlack,
                                       ),
-                                      focusedBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        borderSide: BorderSide(
-                                          color: zuluappPRIMARYcolor,
-                                          width: 2,
+                                      decoration: InputDecoration(
+                                        counterText: '',
+                                        fillColor: currentlyDark
+                                            ? Colors.white.withOpacity(0.05)
+                                            : const Color(0xfff4f5f6),
+                                        filled: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        enabledBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(12),
+                                          borderSide: BorderSide(
+                                            color: currentlyDark ? Colors.white10 : Colors.grey.shade200,
+                                            width: 1.5,
+                                          ),
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(12),
+                                          borderSide: BorderSide(
+                                            color: zuluappcyanColor500,
+                                            width: 2,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -283,6 +283,16 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                             
                             const SizedBox(height: 24),
                             
+                            if (state.verificationError.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 16),
+                                child: Text(
+                                  state.verificationError,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: Colors.red, fontSize: 13, fontWeight: FontWeight.w500),
+                                ),
+                              ),
+
                             // Verify Code Button
                             SizedBox(
                               height: 52,

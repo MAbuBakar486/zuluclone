@@ -1,0 +1,378 @@
+'use strict';
+
+const { setGlobalOptions } = require('firebase-functions/v2');
+const { onDocumentCreated, onDocumentUpdated, onDocumentDeleted } = require('firebase-functions/v2/firestore');
+const { onCall } = require('firebase-functions/v2/https');
+const admin = require('firebase-admin');
+const axios = require('axios');
+const { GoogleAuth } = require('google-auth-library');
+
+// 🌍 Global settings
+setGlobalOptions({
+  region: 'us-central1',
+  maxInstances: 10,
+});
+
+admin.initializeApp();
+const db = admin.firestore();
+
+const PROJECT_ID = 'zullu-app';
+const FCM_ENDPOINT = `https://fcm.googleapis.com/v1/projects/${PROJECT_ID}/messages:send`;
+
+// -----------------------------------------------------------------------------
+// 🔐 Access Token
+// -----------------------------------------------------------------------------
+async function getAccessToken() {
+  const auth = new GoogleAuth({
+    scopes: ['https://www.googleapis.com/auth/firebase.messaging'],
+  });
+  const client = await auth.getClient();
+  const tokenResponse = await client.getAccessToken();
+  return tokenResponse.token;
+}
+
+// -----------------------------------------------------------------------------
+// 🧹 REMOVE INVALID TOKENS (404 - NOT_FOUND)
+// -----------------------------------------------------------------------------
+async function removeInvalidToken(token) {
+  try {
+    const snap = await db
+      .collection('users')
+      .where('notificationTokens', 'array-contains', token)
+      .get();
+
+    snap.forEach((doc) => {
+      const arr = doc.data().notificationTokens || [];
+      const updated = arr.filter((t) => t !== token);
+      doc.ref.update({ notificationTokens: updated });
+    });
+
+    console.log("🔥 Removed invalid FCM token:", token);
+  } catch (err) {
+    console.error("❌ Failed to remove invalid token:", err.message);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 📬 FCM SENDERS — FIXED + TOKEN CLEANUP
+// -----------------------------------------------------------------------------
+async function sendFCMv1(token, notification = null, data = {}) {
+  const accessToken = await getAccessToken();
+  const title = data.title || '';
+  const body = data.body || '';
+  const sound = 'whistle.caf';
+
+  const payload = {
+    message: {
+      token,
+      android: {
+        priority: 'high',
+        notification: notification ? { title, body, sound } : undefined,
+      },
+      apns: {
+        headers: { 'apns-priority': '10' },
+        payload: {
+          aps: {
+            alert: { title, body },
+            sound,
+            badge: 1,
+            contentAvailable: true,
+          },
+        },
+      },
+      ...(notification ? { notification: { title, body } } : {}),
+      data,
+    },
+  };
+
+  try {
+    await axios.post(FCM_ENDPOINT, payload, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    console.log('✅ FCM v1 sent:', title);
+  } catch (err) {
+    console.error('💥 FCM v1 error:', err.response?.data || err.message);
+
+    const e = err.response?.data?.error;
+    if (e?.code === 404 || e?.status === 'NOT_FOUND') {
+      await removeInvalidToken(token);
+    }
+  }
+}
+
+async function sendFCMv2(token, notification = null, data = {}) {
+  const accessToken = await getAccessToken();
+  const title = data.title || '';
+  const body = data.body || '';
+
+  const payload = {
+    message: {
+      token,
+      android: {
+        priority: 'high',
+        notification: notification ? { title, body, sound: 'ringtone' } : undefined,
+      },
+      apns: {
+        headers: { 'apns-priority': '10' },
+        payload: {
+          aps: {
+            alert: { title, body },
+            sound: 'ringtone.caf',
+            badge: 1,
+            contentAvailable: true,
+            'mutable-content': 1,
+          },
+        },
+      },
+      ...(notification ? { notification: { title, body } } : {}),
+      data,
+    },
+  };
+
+  try {
+    await axios.post(FCM_ENDPOINT, payload, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    console.log('📞 FCM v2 sent:', title);
+  } catch (err) {
+    console.error('💥 FCM v2 error:', err.response?.data || err.message);
+
+    const e = err.response?.data?.error;
+    if (e?.code === 404 || e?.status === 'NOT_FOUND') {
+      await removeInvalidToken(token);
+    }
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 💬 NEW MESSAGE NOTIFICATION
+// -----------------------------------------------------------------------------
+exports.sendNewMessageNotification = onDocumentCreated(
+  '/messages/{chatId}/{chat_id}/{timestamp}',
+  async (event) => {
+    const message = event.data.data();
+    if (!message || message.isMuted) return;
+
+    const recipientSnap = await db.collection('users').doc(message.to).get();
+    if (!recipientSnap.exists) return;
+
+    const user = recipientSnap.data();
+    const tokens = user.notificationTokens || [];
+    if (tokens.length === 0) return;
+
+    const map = user.notificationsMap || {};
+    const os = user.deviceDetails?.['OS type'] || 'android';
+
+    const body =
+      message.type === 0 ? map['ntm'] :
+      message.type === 1 ? map['nim'] :
+      message.type === 2 ? map['nvm'] :
+      message.type === 3 ? map['ndm'] :
+      message.type === 4 ? map['nlm'] :
+      message.type === 5 ? map['ncm'] :
+      message.type === 6 ? map['nam'] : 'New message';
+
+    const title = message.sname || message.from;
+
+    for (const token of tokens) {
+      const data = {
+        title,
+        body,
+        peerid: message.peerId || message.from,
+        click_action: 'FLUTTER_NOTIFICATION_CLICK',
+      };
+
+      os === 'ios'
+        ? await sendFCMv1(token, { title, body }, data)
+        : await sendFCMv1(token, null, data);
+    }
+  }
+);
+
+// -----------------------------------------------------------------------------
+// 👥 GROUP MESSAGE NOTIFICATION
+// -----------------------------------------------------------------------------
+exports.recieveGroupMsgNotification = onDocumentCreated(
+  '/groups/{groupId}/groupChats/{chatId}',
+  async (event) => {
+    const message = event.data.data();
+    if (!message) return;
+
+    const senderId = message.sendby;
+    const groupId = event.params.groupId;
+
+    const groupSnap = await db.collection('groups').doc(groupId).get();
+    if (!groupSnap.exists) return;
+
+    const group = groupSnap.data();
+    const members = [...new Set([...group.memberslist, ...group.adminlist])]
+      .filter((id) => id && id !== senderId);
+
+    const defaultMap = {
+      ntm: 'New text message',
+      nim: '📷 Photo',
+      nvm: '🎥 Video',
+      nam: '🎙️ Recording',
+      ncm: '👤 Contact shared',
+      ndm: '📄 Document',
+      nlm: '📍 Location shared',
+    };
+
+    const key =
+      message.type === 0 ? 'ntm' :
+      message.type === 1 ? 'nim' :
+      message.type === 2 ? 'nvm' :
+      message.type === 3 ? 'ndm' :
+      message.type === 4 ? 'nlm' :
+      message.type === 5 ? 'ncm' :
+      message.type === 6 ? 'nam' : 'ntm';
+
+    const senderName = message.sname || senderId;
+    const groupName = group.name;
+    const content = `${senderName}: ${defaultMap[key]}`;
+
+    for (const uid of members) {
+      const uSnap = await db.collection('users').doc(uid).get();
+      if (!uSnap.exists) continue;
+
+      const user = uSnap.data();
+      const tokens = user.notificationTokens || [];
+      if (tokens.length === 0) continue;
+
+      const os = user.deviceDetails?.['OS type'] || 'android';
+
+      for (const token of tokens) {
+        const data = {
+          title: groupName,
+          body: content,
+          groupid: message.iDfltrd || groupId,
+          click_action: 'FLUTTER_NOTIFICATION_CLICK',
+        };
+
+        os === 'ios'
+          ? await sendFCMv1(token, { title: groupName, body: content }, data)
+          : await sendFCMv1(token, null, data);
+      }
+    }
+  }
+);
+
+// -----------------------------------------------------------------------------
+// 📞 INCOMING CALL
+// -----------------------------------------------------------------------------
+exports.newIncomingCall = onDocumentCreated(
+  '/users/{userId}/callhistory/{callId}',
+  async (event) => {
+    const message = event.data.data();
+    if (message.TYPE === 'OUTGOING') return;
+
+    const recipientId = message.receiver_id || message.TARGET;
+    if (!recipientId) return;
+
+    const userSnap = await db.collection('users').doc(recipientId).get();
+    if (!userSnap.exists) return;
+
+    const user = userSnap.data();
+    const tokens = user.notificationTokens || [];
+    if (tokens.length === 0) return;
+
+    const title = message.ISVIDEOCALL
+      ? 'Incoming Video Call...'
+      : 'Incoming Audio Call...';
+
+    const body = message.CALLERNAME || user.nickname;
+
+    const data = {
+      title,
+      body,
+      sound: 'ringtone.caf',
+      click_action: 'FLUTTER_NOTIFICATION_CLICK',
+    };
+
+    for (const token of tokens) {
+      //await sendFCMv2(token, { title, body }, data);  // visible on both Android/iOS
+      await sendFCMv2(token, null, data);
+    }
+  }
+);
+
+// -----------------------------------------------------------------------------
+// ☎️ CALL ENDED (FIRST TIME)
+// -----------------------------------------------------------------------------
+exports.callRejectedFirstTime = onDocumentCreated(
+  '/users/{userId}/recent/callended',
+  async (event) => {
+    const msg = event.data.data();
+    const userSnap = await db.collection('users').doc(msg.id).get();
+    if (!userSnap.exists) return;
+
+    const user = userSnap.data();
+    const tokens = user.notificationTokens || [];
+    if (tokens.length === 0) return;
+
+    const title = 'Call Ended';
+    const body = msg.CALLERNAME || user.nickname;
+
+    for (const token of tokens) {
+      await sendFCMv1(token, { title, body }, { title, body });
+    }
+  }
+);
+
+// -----------------------------------------------------------------------------
+// ☎️ MISSED CALL (NOT FIRST TIME)
+// -----------------------------------------------------------------------------
+exports.callRejectedNotFirstTime = onDocumentUpdated(
+  '/users/{userId}/recent/callended',
+  async (event) => {
+    const msg = event.data.after.data();
+    const userSnap = await db.collection('users').doc(msg.id).get();
+    if (!userSnap.exists) return;
+
+    const user = userSnap.data();
+    const tokens = user.notificationTokens || [];
+    if (tokens.length === 0) return;
+
+    const title = 'Missed Call';
+    const body = msg.CALLERNAME || user.nickname;
+
+    for (const token of tokens) {
+      await sendFCMv1(token, { title, body }, { title, body });
+    }
+  }
+);
+
+// -----------------------------------------------------------------------------
+// 🧹 DELETE MESSAGE/GROUP/BROADCAST SUBCOLLECTIONS
+// -----------------------------------------------------------------------------
+exports.deleteMessageChatDocs = onDocumentDeleted(
+  '/messages/{messageId}',
+  async (event) => {
+    const { messageId } = event.params;
+    const col = await db.collection(`messages/${messageId}/${messageId}`).get();
+
+    await Promise.all(col.docs.map((d) => d.ref.delete()));
+    console.log('🗑️ Deleted message subcollection');
+  }
+);
+
+['groups', 'broadcasts', 'status'].forEach((c) => {
+  exports[`delete${c.charAt(0).toUpperCase() + c.slice(1)}ChatDocs`] =
+    onDocumentDeleted(`/${c}/{id}`, async (event) => {
+      const { id } = event.params;
+      const sub = c === 'groups' ? 'groupChats' : `${c}Chats`;
+
+      const col = await db.collection(`${c}/${id}/${sub}`).get();
+      await Promise.all(col.docs.map((d) => d.ref.delete()));
+
+      console.log(`🗑️ Deleted ${c} subcollection`);
+    });
+});
+
+console.log('🔥 ZuluApp Cloud Functions v2 ready (WebRTC, FCM, optimized)');

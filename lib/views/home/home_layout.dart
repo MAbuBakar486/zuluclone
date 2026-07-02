@@ -458,31 +458,31 @@ class _HomeFiltersRow extends ConsumerWidget {
       child: Row(
         children: [
           _FilterChip(
-            label: localization.translate('all'),
+            label: localization.translate('all').toUpperCase(),
             isActive: chatState.activeFilter == ChatFilter.all,
             onTap: () => chatNotifier.setFilter(ChatFilter.all),
           ),
           const SizedBox(width: 8),
           _FilterChip(
-            label: localization.translate('onlyunread'),
+            label: localization.translate('onlyunread').toUpperCase(),
             isActive: chatState.activeFilter == ChatFilter.unread,
             onTap: () => chatNotifier.setFilter(ChatFilter.unread),
           ),
           const SizedBox(width: 8),
           _FilterChip(
-            label: localization.translate('recent_filter_chats'),
+            label: localization.translate('recent_filter_chats').toUpperCase(),
             isActive: chatState.activeFilter == ChatFilter.chats,
             onTap: () => chatNotifier.setFilter(ChatFilter.chats),
           ),
           const SizedBox(width: 8),
           _FilterChip(
-            label: localization.translate('recent_filter_groups'),
+            label: localization.translate('recent_filter_groups').toUpperCase(),
             isActive: chatState.activeFilter == ChatFilter.groups,
             onTap: () => chatNotifier.setFilter(ChatFilter.groups),
           ),
           const SizedBox(width: 8),
           _FilterChip(
-            label: localization.translate('recent_filter_broadcast'),
+            label: localization.translate('recent_filter_broadcast').toUpperCase(),
             isActive: chatState.activeFilter == ChatFilter.broadcasts,
             onTap: () => chatNotifier.setFilter(ChatFilter.broadcasts),
           ),

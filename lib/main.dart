@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'router.dart';
 import 'app_constants.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,11 @@ import 'viewmodels/theme_viewmodel.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  // Initialize Firebase
+  await Firebase.initializeApp(
+
+  );
 
   // Load localization assets first
   final localizationService = await LocalizationService.load();

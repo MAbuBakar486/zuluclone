@@ -1,4 +1,4 @@
-package com.example.zulucne
+package com.zullu.app
 
 import io.flutter.embedding.android.FlutterActivity
 

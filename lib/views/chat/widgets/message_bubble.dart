@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../app_constants.dart';
 import '../../../models/message_model.dart';
 import '../../../widgets/contact_avatar.dart';
+import '../map_view_screen.dart';
 
 class MessageBubble extends StatelessWidget {
   final MessageModel message;
@@ -135,22 +136,34 @@ class MessageBubble extends StatelessWidget {
 
                       // Timestamp and Ticks
                       const SizedBox(height: 4),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (message.isStarred)
-                            Icon(Icons.star, size: 11, color: zuluappGrey),
-                          const SizedBox(width: 4),
-                          Text(
-                            _formatTime(message.timestamp),
-                            style: TextStyle(fontSize: 10, color: zuluappGrey),
-                          ),
-                          if (_isSelf) ...[
-                            const SizedBox(width: 4),
-                            _buildTicksIcon(message.status),
-                          ]
-                        ],
+                      Align(
+                        alignment: _isSelf ? Alignment.centerRight : Alignment.centerLeft,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (!_isSelf) ...[
+                              Text(
+                                _formatTime(message.timestamp),
+                                style: TextStyle(fontSize: 10, color: zuluappGrey),
+                              ),
+                              if (message.isStarred) ...[
+                                const SizedBox(width: 4),
+                                Icon(Icons.star, size: 11, color: zuluappGrey),
+                              ]
+                            ] else ...[
+                              if (message.isStarred) ...[
+                                Icon(Icons.star, size: 11, color: zuluappGrey),
+                                const SizedBox(width: 4),
+                              ],
+                              Text(
+                                _formatTime(message.timestamp),
+                                style: TextStyle(fontSize: 10, color: zuluappGrey),
+                              ),
+                              const SizedBox(width: 4),
+                              _buildTicksIcon(message.status),
+                            ]
+                          ],
+                        ),
                       )
                     ],
                   ),
@@ -391,17 +404,18 @@ class MessageBubble extends StatelessWidget {
             message.liveLocationUntil!.isAfter(DateTime.now());
 
         return InkWell(
-          onTap: () async {
+          onTap: () {
             if (message.latitude != null && message.longitude != null) {
-              final url = 'https://www.google.com/maps/search/?api=1&query=${message.latitude},${message.longitude}';
-              final uri = Uri.parse(url);
-              if (await canLaunchUrl(uri)) {
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              } else {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Could not open map.')),
-                );
-              }
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => MapViewScreen(
+                    latitude: message.latitude!,
+                    longitude: message.longitude!,
+                    title: isLive ? 'Live Location' : (message.text.isNotEmpty ? message.text : 'Shared Location'),
+                  ),
+                ),
+              );
             }
           },
           child: Column(

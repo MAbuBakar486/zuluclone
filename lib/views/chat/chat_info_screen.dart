@@ -6,6 +6,7 @@ import '../../models/chat_model.dart';
 import '../../models/user_model.dart';
 import '../../viewmodels/chat_viewmodel.dart';
 import '../../widgets/contact_avatar.dart';
+import '../../services/localization_service.dart';
 
 class ChatInfoScreen extends ConsumerStatefulWidget {
   final String chatId;
@@ -43,6 +44,7 @@ class _ChatInfoScreenState extends ConsumerState<ChatInfoScreen> with SingleTick
     );
 
     final otherMember = chat.members.firstWhere((m) => m.id != 'self', orElse: () => chat.members.first);
+    final localization = ref.watch(localizationProvider);
 
     return Scaffold(
       backgroundColor: isDark ? zuluappBACKGROUNDcolorDarkMode : zuluappBACKGROUNDcolorLightMode,
@@ -82,6 +84,14 @@ class _ChatInfoScreenState extends ConsumerState<ChatInfoScreen> with SingleTick
               ] else ...[
                 _buildInfoTile('Group Description', 'Created to discuss project layouts.', Icons.description_outlined, isDark),
               ],
+              
+              _buildInfoTile(
+                'Encryption',
+                localization.translate('encryptionshort'),
+                Icons.lock_outline,
+                isDark,
+              ),
+
               const SizedBox(height: 12),
 
               // Action Options
