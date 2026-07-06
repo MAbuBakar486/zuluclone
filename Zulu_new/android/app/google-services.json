@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "6827450036",
+    "firebase_url": "https://zullu-app-default-rtdb.firebaseio.com",
+    "project_id": "zullu-app",
+    "storage_bucket": "zullu-app.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:6827450036:android:ff6c2569fed70932f181e1",
+        "android_client_info": {
+          "package_name": "com.zullu.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "6827450036-pf85ni5ata169e7b1gjaokpq8pp86rqd.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.zullu.app",
+            "certificate_hash": "9a16743f37e7cb3bd4d14b9796d829459fe83713"
+          }
+        },
+        {
+          "client_id": "6827450036-ve3gr3eph5vbafidml4kp9k4mfepipts.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDBnMpDcmCZu_dX9MaG_JpGOp_pmdO4j1Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "6827450036-ve3gr3eph5vbafidml4kp9k4mfepipts.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "6827450036-8dr3v0p7c7l5emlq00r57erqqejfhvv1.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.whatsappUi"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
